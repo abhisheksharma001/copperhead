@@ -72,12 +72,12 @@ export function child(node: SexpNode, name: string): SexpNode[] | undefined {
   return children(node, name)[0];
 }
 
-function atomAt(node: SexpNode[] | undefined, idx: number): string | undefined {
+export function atomAt(node: SexpNode[] | undefined, idx: number): string | undefined {
   const v = node?.[idx];
   return typeof v === 'string' ? v : undefined;
 }
 
-function property(sym: SexpNode[], key: string): string | undefined {
+export function property(sym: SexpNode[], key: string): string | undefined {
   for (const p of children(sym, 'property')) {
     if (atomAt(p, 1) === key) return atomAt(p, 2);
   }
@@ -186,19 +186,21 @@ export function pinsOfUnit(defs: PinDef[], unit: number): PinDef[] {
   return defs.filter((p) => p.unit === 0 || p.unit === unit);
 }
 
-/** Symbol-space → schematic-space transform (schematic Y grows downward). */
+/**
+ * Symbol-space → schematic-space transform (schematic Y grows downward).
+ * KiCad turns the symbol first and mirrors the result, so the order matters
+ * for a part that is both mirrored and at 90 or 270 degrees.
+ */
 export function pinAbsolute(
   symAt: { x: number; y: number; rot: number },
   mirror: 'x' | 'y' | null,
   pin: { x: number; y: number },
 ): { x: number; y: number } {
-  let px = pin.x;
-  let py = pin.y;
-  if (mirror === 'y') px = -px;
-  if (mirror === 'x') py = -py;
   const theta = (symAt.rot * Math.PI) / 180;
-  const rx = px * Math.cos(theta) - py * Math.sin(theta);
-  const ry = px * Math.sin(theta) + py * Math.cos(theta);
+  let rx = pin.x * Math.cos(theta) - pin.y * Math.sin(theta);
+  let ry = pin.x * Math.sin(theta) + pin.y * Math.cos(theta);
+  if (mirror === 'y') rx = -rx;
+  if (mirror === 'x') ry = -ry;
   return { x: round(symAt.x + rx), y: round(symAt.y - ry) };
 }
 
