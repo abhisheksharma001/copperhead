@@ -79,6 +79,8 @@ copperhead/
 │   ├── kicad/
 │   │   ├── cli.ts          # kicad-cli wrapper (erc, drc, export svg)
 │   │   ├── sexp.ts         # minimal s-expression reader (validation only)
+│   │   ├── netlist.ts      # hierarchical netlist from .kicad_sch text (read-only, no subprocess)
+│   │   ├── sch-diff.ts     # electrical difference between two netlists
 │   │   ├── report.ts       # ERC/DRC .rpt / JSON parser → structured violations
 │   │   ├── draft/          # deterministic drafting engine: IR → placement → routing → emission
 │   │   ├── legibility.ts   # drawing-quality checker (read-only, no subprocess)
@@ -350,6 +352,16 @@ copperhead explain <refdes|net|pin>
     The REPL exposes the same lookup as `/explain`.
 
 copperhead route [--write]               # route the board's unrouted connections with the configured autorouter (AC-24.28); no LLM, no network
+
+copperhead sch diff [before] [after] [--json]
+    What <after> changes electrically relative to <before>: parts added,
+    removed, renumbered, or edited, and nets added, removed, renamed, or
+    rewired. Nets that merged or split come first. How the sheet is drawn is
+    ignored. Each side is a .kicad_sch, one at a git revision written
+    <rev>:<path>, or a revision alone, meaning the configured schematic there;
+    the default is HEAD against the schematic on disk. Exits 0 with or without
+    changes, 1 when a side cannot be read whole. Read-only; no LLM, no
+    network, no kicad-cli.
 
 copperhead pcb diff <before> <after> [--blocks <dir>] [--project <id>] [--json]
     What <after> changes relative to <before> (RFC 11 Section 6.11). Each
@@ -858,6 +870,17 @@ AC-23 is held by the open placement change (#497).
 - **AC-24.28 (`copperhead route`)** `copperhead route` reports the route of the configured board without writing it; with `--write` it writes only a route that made progress and adds no DRC finding. `--json` carries the outcome, the unrouted counts and connections, the copper added, the findings added and the router identity. It exits 0 only for a full, clean route, and 2 when no router can run. "Clean" means the route adds no DRC finding, matched finding by finding against the board before routing; findings the board already had do not change the exit code, as they do not block `--write`. With `--write` it also runs ERC on the configured schematic and reports the result (`erc` in `--json` and the run's transcript); routing does not change the schematic, so ERC findings are reported and do not block the write.
 - **AC-24.29 (power widths)** A power net still in the Default class is routed at the widest of the board's predefined widths (twice the class's width without any) that fits its smallest pad, up to 1 mm. A net in a class of its own keeps that width, and the result names the nets widened and the power nets left at the minimum.
 - **AC-24.30 (ground vias)** Unless `router.groundVias` is false, a ground pour filling two or more layers is stitched with a grid of through vias where it covers them on two or more layers, and a piece of pour touching nothing of its net is joined to its net on another layer; the step adds no DRC finding, or is undone.
+
+### AC-25 · Schematic diff (change: add-schematic-diff)
+
+- **AC-25.1** The netlist reader joins the same pins as KiCad 10's own netlister: wires that cross without a junction dot stay apart, `PWR_FLAG` joins nothing, a repeated sheet has its own references and nets per instance, and a bus reaches a sheet member by member. Where KiCad 10 or later is installed, the tests compare the two.
+- **AC-25.2** A part that is mirrored and turned by 90 or 270 degrees has each pin on the net KiCad gives it, in every command that reads pins.
+- **AC-25.3** `sch diff` of a sheet that was only redrawn (parts moved, wires rerouted, a wire replaced by labels, a sheet renamed) prints "no electrical change".
+- **AC-25.4** A changed field is shown with its old and new value. A renumbered part is one row, and its nets are unchanged.
+- **AC-25.5** Two nets joined by a wire are one `MERGED` row naming both, and cutting that wire is one `SPLIT` row, ahead of other net changes. One pin moved between nets is neither.
+- **AC-25.6** With no arguments `sch diff` compares `HEAD` with the schematic on disk. It also takes files, `<rev>:<path>`, and bare revisions, and reads sub-sheets from the same side.
+- **AC-25.7** An unknown revision, a missing sheet, or a file that is cut off or has conflict markers exits 1 naming it, with no diff.
+- **AC-25.8** `sch diff` makes no LLM, network, or kicad-cli call, and writes nothing.
 
 ### AC-5 · Viewer (Phase 2 — only if built)
 
