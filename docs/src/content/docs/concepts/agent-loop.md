@@ -24,4 +24,6 @@ KiCad files are edited by anchored exact-match text replacement. copperhead incl
 
 Every run writes to `.copperhead/runs/<timestamp>/`: a JSONL transcript of the full agent loop, and a `summary.md` beside it written for a human. Anything matching an API key pattern is redacted at write time.
 
+When a run touches the schematic, the summary lists which parts and connections it changed, in the form [`copperhead sch diff`](/reference/cli/#copperhead-sch-diff) prints. Edits you had not committed before the run are not listed. If the run was rolled back, the summary says so and still shows what it had tried. Long lists are cut to 40 parts and 40 nets.
+
 `.copperhead/runs/` is gitignored by default. The transcripts are for you, not for your history.

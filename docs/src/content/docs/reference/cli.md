@@ -26,6 +26,7 @@ With no subcommand, `copperhead` starts the interactive agent shell. Every comma
 | `sync` | Either | Verify phase no, resolve phase yes | Reconciles docs, files, and constraints. |
 | `draft` | [Design from a brief](/workflows/create-from-brief/) | No | Deterministically draws the schematic from `schematic.intent.json`. |
 | `score` | Either | No | Quantitative legibility score for the schematic (0-100, advisory). |
+| `sch diff` | Either | No | Which parts and connections changed between two schematics, ignoring how they are drawn. |
 | `pcb diff` | Either | No | What a layout candidate or later layout input changes on a board, one line per part. |
 | `pcb textconv` | Either | No | Prints a board one fact per line, so `git diff` shows layout changes readably. |
 
@@ -188,6 +189,50 @@ Regenerates the configured schematic deterministically from the netlist-intent I
 | --- | --- |
 | `0` | Drafted and written (also writes the vendored `sym-lib-cache/`, `sym-lib-table`, and a minimal `.kicad_pro` when absent). |
 | `1` | Intent validation failed; the numbered findings are printed and the previous schematic is untouched. |
+
+## `copperhead sch diff`
+
+```bash
+copperhead sch diff                      # the last commit against the schematic on disk
+copperhead sch diff main                 # a branch against the schematic on disk
+copperhead sch diff v1.0 v1.1            # two revisions
+copperhead sch diff old.kicad_sch new.kicad_sch --json
+```
+
+Shows what a change does to the circuit, not to the drawing. Moving parts, rerouting wires, or swapping a wire for a pair of labels prints `no electrical change`.
+
+Each side is a `.kicad_sch` file, one at a git revision written `<rev>:<path>`, or a git revision on its own, which means the schematic in `.copperhead/config.json` at that revision. Sub-sheets are read from the same side.
+
+```text
+HEAD -> hardware/board.kicad_sch: 2 parts and 3 nets changed
+
+Parts
+  + C7  100nF  Device:C  Capacitor_SMD:C_0402_1005Metric
+  ~ R1  value 10k -> 4.7k
+
+Nets
+  ! +3V3  MERGED +3V3 and VBUS are now one net
+  ~ GND   +C7.2
+  ~ SDA   renamed from I2C_DATA  -U2.5 (SDA)
+```
+
+- `!` marks nets that **merged** or **split**. These come first, because an unintended one is a short or an open circuit.
+- `+` and `-` mark parts and nets that were added or removed, and `~` marks any other change. After a net's name, `+` and `-` are the pins that joined or left it.
+- A renumbered part is one row, because parts are matched by their KiCad identifier before their reference.
+- A net nobody named is written by its pins, such as `unnamed(R1.2, U3.4)`.
+
+On a real board, KiCad's `pic_programmer` demo, git counts over 1,700 changed lines where six things changed:
+
+![copperhead sch diff listing three changed parts and three changed nets, next to git's line count for the same edit](/sch-diff.png)
+
+It makes **no LLM calls and no network requests**, doesn't run `kicad-cli`, and writes nothing.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Both sides were read, whether or not anything changed. |
+| `1` | A side could not be read: an unknown revision, a missing sheet, or a file that is cut off or has conflict markers. |
+
+With `--json`, prints `{ before, after, parts, nets }`. Each net row has `change` (`merged`, `split`, `added`, `removed`, or `changed`), its names on each side, and `pinsAdded` and `pinsRemoved`.
 
 ## `copperhead pcb diff`
 

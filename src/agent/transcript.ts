@@ -43,6 +43,10 @@ export interface RunSummaryData {
   changeId: string | null;
   plan: string | null;
   filesTouched: string[];
+  /** What the run did to the schematic electrically; absent or null when it touched no sheet. */
+  schematicChange?: string | null;
+  /** The changes above were undone when the run ended. */
+  rolledBack?: boolean;
   ercResult: string | null;
   drcResult: string | null;
   /** e.g. "0 error, 3 advisory finding(s)"; null when the checker never ran. */
@@ -66,6 +70,13 @@ function cacheNote(cached: number | undefined, written: number | undefined, fmt:
     ...(written !== undefined ? [`${fmt(written)} written`] : []),
   ];
   return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+/** A code block whose fence is longer than any run of backticks in the text. */
+function fenced(text: string): string[] {
+  const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((m) => m.length));
+  const fence = '`'.repeat(longest + 1);
+  return [`${fence}text`, text, fence];
 }
 
 function renderRunStats(s: RunStats): string[] {
@@ -130,6 +141,15 @@ export class Transcript {
       ``,
       ...(s.filesTouched.length ? s.filesTouched.map((f) => `- ${f}`) : ['(none)']),
       ``,
+      ...(s.schematicChange
+        ? [
+            `## Schematic changes`,
+            ``,
+            ...(s.rolledBack ? [`Rolled back when the run ended.`, ``] : []),
+            ...fenced(s.schematicChange),
+            ``,
+          ]
+        : []),
       `## Verification`,
       ``,
       `- ERC: ${s.ercResult ?? 'not run'}`,

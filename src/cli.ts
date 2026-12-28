@@ -342,6 +342,25 @@ pcbGroup
     }
   });
 
+const schGroup = program.command('sch').description('schematic change views; no LLM, no network');
+schGroup
+  .command('diff [before] [after]')
+  .description(
+    'parts and connections <after> changes relative to <before>, ignoring how the sheet is drawn: each a .kicad_sch, <rev>:<path>.kicad_sch, or a git revision of the configured schematic (default: HEAD against the file on disk)',
+  )
+  .action(async (before: string | undefined, after: string | undefined) => {
+    try {
+      const { schDiff } = await import('./commands/sch.js');
+      const { text, ...result } = await schDiff(repoOf(program.opts()), before, after);
+      if (program.opts().json) console.log(JSON.stringify({ before: result.before, after: result.after, ...result.diff }, null, 2));
+      else process.stdout.write(text);
+      process.exit(0);
+    } catch (err) {
+      console.error((err as Error).message);
+      process.exit(1);
+    }
+  });
+
 program
   .command('doctor')
   .description('env preflight: kicad-cli, git, node, and the model provider credential; no LLM, no network')
