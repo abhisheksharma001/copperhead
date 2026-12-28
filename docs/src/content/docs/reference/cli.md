@@ -221,6 +221,10 @@ Nets
 - A renumbered part is one row, because parts are matched by their KiCad identifier before their reference.
 - A net nobody named is written by its pins, such as `unnamed(R1.2, U3.4)`.
 
+On a real board, KiCad's `pic_programmer` demo, git counts over 1,700 changed lines where six things changed:
+
+![copperhead sch diff listing three changed parts and three changed nets, next to git's line count for the same edit](/sch-diff.png)
+
 It makes **no LLM calls and no network requests**, doesn't run `kicad-cli`, and writes nothing.
 
 | Exit code | Meaning |
