@@ -19,6 +19,9 @@ to know which parts and which connections changed.
 - **New hierarchical netlist reader** (`src/kicad/netlist.ts`), checked against
   KiCad's own netlister: repeated sheets, buses and bus aliases, power symbols,
   and labels, across sheets.
+- **The agent's run summary shows the same diff.** `summary.md` gains a
+  `## Schematic changes` section whenever a run touched a sheet, whether the run
+  was committed or rolled back.
 - **Fix: pins of a part both mirrored and turned by 90 or 270 degrees** were
   placed on the wrong side by `pinAbsolute`. KiCad turns a symbol and then mirrors
   it; the function did the reverse. `init`, `check`, `explain`, and `score` read
@@ -41,12 +44,14 @@ to know which parts and which connections changed.
 ### Modified Capabilities
 
 - `cli-surface`: the CLI gains `sch diff`.
+- `run-observability`: `summary.md` says what the run changed electrically.
 
 ## Impact
 
 - **Code**: new `src/kicad/netlist.ts`, `src/kicad/sch-diff.ts`, and
-  `src/commands/sch.ts`; CLI wiring; the `pinAbsolute` fix in `src/kicad/sexp.ts`.
+  `src/commands/sch.ts`; `src/agent/schematic-change.ts`, called from the agent
+  loop; CLI wiring; the `pinAbsolute` fix in `src/kicad/sexp.ts`.
 - **Specs**: SPEC.md §3 and AC-25.
 - **Tests**: offline; the netlist cases also run against `kicad-cli` where KiCad
   10 or later is installed.
-- **Unchanged contracts**: nothing is written, and no KiCad file is serialized.
+- **Unchanged contracts**: `sch diff` writes nothing, and no KiCad file is serialized.

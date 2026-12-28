@@ -48,6 +48,7 @@ import { Transcript, type ExitPath, type RunStats } from './transcript.js';
 import { collectRunMeta, renderCliHeader, type RunMeta, type RunMetaInput } from './runmeta.js';
 import { plainRenderer, fmtDuration, fmtTokens, type ProgressRenderer } from './render.js';
 import { styleHeaderLines } from './theme.js';
+import { schematicAtStart, schematicChange } from './schematic-change.js';
 import { ObligationsLedger } from './ledger.js';
 import { markTouched } from '../capabilities/helpers.js';
 import { gitPreflight, isDirty, snapshot, restore, commitAll, changedFiles, preserveFailedRun, fileAtCommit } from '../util/git.js';
@@ -308,6 +309,7 @@ async function runWithProviders(opts: RunOptions, providers: Set<Provider>): Pro
     }
   }
   for (const f of opts.preTouched ?? []) markTouched(ctx, f);
+  const schematicBefore = await schematicAtStart(repoRoot, config.schematic, opts.preTouched);
   // A restored constraint registry (a create retry resuming a draft, AC-18.14)
   // holds constraints an earlier attempt recorded, whose revisit obligations died
   // with that attempt's ledger. Reopen them from the registry's diff against HEAD,
@@ -440,6 +442,8 @@ async function runWithProviders(opts: RunOptions, providers: Set<Provider>): Pro
 
   const fail = async (reason: string, exitPath: ExitPath): Promise<RunResult> => {
     await transcript.event('run-failed', { reason, exitPath });
+    // Read before anything below moves the run's work out of the tree.
+    const schematic = await schematicChange(repoRoot, schematicBefore);
     // Preserve the touched work as a stash entry before the rollback destroys
     // it, so a budget-exhaustion (or any) failure is recoverable (issue #15).
     const preserved = await preserveFailedRun(repoRoot, ctx.runId);
@@ -461,6 +465,8 @@ async function runWithProviders(opts: RunOptions, providers: Set<Provider>): Pro
       changeId: ctx.changeId,
       plan,
       filesTouched: [...ctx.filesTouched],
+      schematicChange: schematic,
+      rolledBack: !restoreError,
       ercResult: ctx.lastErc ? (ctx.lastErc.ok ? 'clean' : `${ctx.lastErc.violations.length} violations`) : null,
       drcResult: ctx.lastDrc ? (ctx.lastDrc.ok ? 'clean' : `${ctx.lastDrc.violations.length} violations`) : null,
       legibilityResult: ctx.lastLegibility ? `${ctx.lastLegibility.error} error, ${ctx.lastLegibility.advisory} advisory` : null,
@@ -782,6 +788,8 @@ async function runWithProviders(opts: RunOptions, providers: Set<Provider>): Pro
     if (ctx.finishRequest) {
       const { outcome, summary, blockers = [], unverifiedBlockers = [] } = ctx.finishRequest;
       const files = [...ctx.filesTouched];
+      // Read now: every branch below commits the tree or rolls it back.
+      const schematic = await schematicChange(repoRoot, schematicBefore);
       if (outcome === 'refuse') {
         const listed = [
           ...blockers.map((b) => ({ ...b, verified: true })),
@@ -806,6 +814,8 @@ async function runWithProviders(opts: RunOptions, providers: Set<Provider>): Pro
           changeId: ctx.changeId,
           plan,
           filesTouched: [],
+          schematicChange: schematic,
+          rolledBack: true,
           ercResult: null,
           drcResult: null,
           decisions: ctx.decisions,
@@ -862,6 +872,8 @@ async function runWithProviders(opts: RunOptions, providers: Set<Provider>): Pro
           changeId: ctx.changeId,
           plan,
           filesTouched: files,
+          schematicChange: schematic,
+          rolledBack: true,
           ercResult: verification,
           drcResult: null,
           decisions: ctx.decisions,
@@ -941,6 +953,7 @@ async function runWithProviders(opts: RunOptions, providers: Set<Provider>): Pro
         changeId: ctx.changeId,
         plan,
         filesTouched: files,
+        schematicChange: schematic,
         ercResult: ctx.lastErc ? (ctx.lastErc.ok ? 'clean' : 'FAILING') : 'not run',
         drcResult: ctx.lastDrc ? (ctx.lastDrc.ok ? 'clean' : 'FAILING') : 'not run',
         legibilityResult: ctx.lastLegibility ? `${ctx.lastLegibility.error} error, ${ctx.lastLegibility.advisory} advisory` : null,

@@ -52,3 +52,18 @@ The s-expression parser forgives a missing `)`, and a missing sheet could be rea
 as an empty one. Either would show parts as removed that were not. A cut-off file,
 a file with conflict markers, a missing sheet, and a sheet that contains itself
 are errors that name the file.
+
+## D7: The run summary compares with what the run found, not with `HEAD`
+
+With `--allow-dirty` the tree already holds the user's edits, and listing them as
+the agent's would be wrong, so the sheets are read when the run starts. A `create`
+retry that resumes its earlier draft is the exception: the draft is the run's own
+work, already on disk, so there the last commit is the baseline.
+
+The end state is read before the commit or the rollback. A failed run is where the
+section helps most, since the work it describes is gone from disk.
+
+The section only reports. A schematic the agent left broken gives a line with the
+reason and does not change the run's outcome. The rows are capped, because a run
+can redraw a whole board, and a schematic that did not exist before is given as
+counts, not as a list of everything on it.

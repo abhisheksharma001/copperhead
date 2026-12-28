@@ -285,15 +285,22 @@ function describeNet(n: NetChange): { name: string; detail: string } {
   }
 }
 
-/** One line per change; merged and split nets first, since those are the shorts and the opens. */
-export function renderSchematicDiff(diff: SchematicDiff, title: string): string {
+/**
+ * One line per change; merged and split nets first, since those are the shorts
+ * and the opens. `limits` caps the rows of each section and the length of a
+ * row's detail, and says what it left out.
+ */
+export function renderSchematicDiff(diff: SchematicDiff, title: string, limits?: { rows: number; width: number }): string {
   const { parts, nets } = diff;
   if (!parts.length && !nets.length) return `${title}: no electrical change\n`;
   const lines = [`${title}: ${plural(parts.length, 'part')} and ${plural(nets.length, 'net')} changed`];
   const section = (heading: string, rows: Array<{ mark: string; name: string; detail: string }>): void => {
     if (!rows.length) return;
-    const width = Math.min(24, Math.max(...rows.map((r) => r.name.length)));
-    lines.push('', heading, ...rows.map((r) => `  ${r.mark} ${r.name.padEnd(width)}  ${r.detail}`.trimEnd()));
+    const shown = rows.slice(0, limits?.rows ?? rows.length);
+    const width = Math.min(24, Math.max(...shown.map((r) => r.name.length)));
+    const cut = (s: string): string => (limits && s.length > limits.width ? `${s.slice(0, limits.width)}...` : s);
+    lines.push('', heading, ...shown.map((r) => `  ${r.mark} ${r.name.padEnd(width)}  ${cut(r.detail)}`.replace(/\s*[\r\n]+\s*/g, ' ').trimEnd()));
+    if (shown.length < rows.length) lines.push(`  ... and ${rows.length - shown.length} more`);
   };
   section('Parts', parts.map((p) => ({ mark: MARK[p.change], name: p.ref, detail: describePart(p) })));
   section('Nets', nets.map((n) => ({ mark: MARK[n.change], ...describeNet(n) })));

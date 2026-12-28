@@ -881,6 +881,8 @@ AC-23 is held by the open placement change (#497).
 - **AC-25.6** With no arguments `sch diff` compares `HEAD` with the schematic on disk. It also takes files, `<rev>:<path>`, and bare revisions, and reads sub-sheets from the same side.
 - **AC-25.7** An unknown revision, a missing sheet, or a file that is cut off or has conflict markers exits 1 naming it, with no diff.
 - **AC-25.8** `sch diff` makes no LLM, network, or kicad-cli call, and writes nothing.
+- **AC-25.9 (run summary)** When a run touched a schematic sheet, its `summary.md` has a `## Schematic changes` section with the same rows as `sch diff`, at most 40 of each kind. It compares with the schematic as the run found it, so uncommitted edits made before the run are not listed. A run that touched no sheet has no such section.
+- **AC-25.10 (every ending)** The section is written for committed, dry, refused, and failed runs, and says so when the changes were rolled back. A schematic that cannot be read is named with the reason, and never changes how the run ends.
 
 ### AC-5 · Viewer (Phase 2 — only if built)
 
